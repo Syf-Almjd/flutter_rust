@@ -1,17 +1,6 @@
-<h1 align="center">flutter_rust</h1>
+# flutter_rust
 
-<p align="center">
-  <b>Query Parquet files on-device: a Flutter UI over a Rust core with embedded DuckDB, bridged by flutter_rust_bridge 2.</b>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Flutter-02569B?logo=flutter&logoColor=white" alt="Flutter">
-  <img src="https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white" alt="Rust">
-  <img src="https://img.shields.io/badge/DuckDB-embedded-FFF000?logo=duckdb&logoColor=black" alt="DuckDB">
-  <img src="https://img.shields.io/github/last-commit/Syf-Almjd/flutter_rust" alt="Last commit">
-</p>
-
----
+Query Parquet files on-device: a Flutter UI over a Rust core with embedded DuckDB, bridged by flutter_rust_bridge 2.
 
 ## Why
 
@@ -70,12 +59,11 @@ flutter test integration_test -d macos
 | Android, Linux, Windows | Project files present, not built or tested |
 | Web | Not supported |
 
-## More projects
+## Other things I've built
 
-- [Ravel](https://github.com/Syf-Almjd/Ravel): zero-trust security gateway for LLM agents
-- [agentic-clean-coded](https://github.com/Syf-Almjd/agentic-clean-coded): template where people and AI agents ship together
-- [flutter_clean_coded](https://github.com/Syf-Almjd/flutter_clean_coded): feature-first Clean Architecture starter
-- [dart_secure](https://github.com/Syf-Almjd/dart_secure): Flutter security toolkit on pub.dev
+- [Ravel](https://github.com/Syf-Almjd/Ravel), checks LLM prompts and answers
+- [fde-agent-kit](https://github.com/Syf-Almjd/fde-agent-kit), evals and failure rehearsal for agents
+- [webhook-relay](https://github.com/Syf-Almjd/webhook-relay), SSRF-safe webhook delivery, Spring Boot
 
 ## Author
 
