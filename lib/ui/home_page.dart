@@ -1,237 +1,142 @@
-
-import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
-import '../database/db_service.dart';
+import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import '../src/rust/api/db.dart';
 import 'query_page.dart';
 
+/// Opens the database, imports Parquet files and lists tables.
 class HomePage extends StatefulWidget {
-  const HomePage({Key? key}) : super(key: key);
+  const HomePage({super.key});
 
   @override
-  _HomePageState createState() => _HomePageState();
+  State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  final DBService _dbService = DBService();
-  final TextEditingController _tableNameController = TextEditingController();
-  bool _isLoading = false;
-  String _statusMessage = '';
+  final _tableName = TextEditingController();
   List<TableInfo> _tables = [];
+  String _status = 'Opening database…';
+  bool _busy = true;
 
   @override
   void initState() {
     super.initState();
-    _initializeDB();
-  }
-
-  Future<void> _initializeDB() async {
-    setState(() {
-      _isLoading = true;
-      _statusMessage = 'Initializing DuckDB...';
+    _run(() async {
+      final dir = await getApplicationSupportDirectory();
+      await initDatabase(dbPath: p.join(dir.path, 'flutter_rust.duckdb'));
+      return 'Database ready';
     });
-
-    try {
-      await _dbService.initialize();
-      await _loadTables();
-      setState(() {
-        _statusMessage = 'DuckDB initialized successfully';
-      });
-    } catch (e) {
-      setState(() {
-        _statusMessage = 'Failed to initialize DuckDB: $e';
-      });
-    } finally {
-      setState(() {
-        _isLoading = false;
-      });
-    }
   }
 
-  Future<void> _loadTables() async {
+  /// Runs a database action, then refreshes the table list.
+  Future<void> _run(Future<String> Function() action) async {
+    setState(() => _busy = true);
     try {
-      final tables = await _dbService.getTables();
-      setState(() {
-        _tables = tables;
-      });
+      _status = await action();
+      _tables = await getAllTables();
     } catch (e) {
-      print('Error loading tables: $e');
+      _status = '$e';
     }
+    if (mounted) setState(() => _busy = false);
   }
 
-  Future<void> _importParquetFile() async {
-    if (_tableNameController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a table name')),
-      );
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-      _statusMessage = 'Selecting Parquet file...';
-    });
-
-    try {
-      FilePickerResult? result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['parquet'],
-      );
-
-      if (result != null) {
-        setState(() {
-          _statusMessage = 'Importing Parquet file...';
-        });
-
-        final filePath = result.files.single.path!;
-        final tableName = _tableNameController.text.trim();
-        
-        final success = await _dbService.importParquetFile(filePath, tableName);
-        
-        if (success) {
-          setState(() {
-            _statusMessage = 'Parquet file imported successfully';
-          });
-          await _loadTables();
-        } else {
-          setState(() {
-            _statusMessage = 'Failed to import Parquet file';
-          });
-        }
-      } else {
-        setState(() {
-          _statusMessage = 'No file selected';
-        });
-      }
-    } catch (e) {
-      setState(() {
-        _statusMessage = 'Error importing file: $e';
-      });
-    } finally {
-      setState(() {
-        _isLoading = false;
-      });
-    }
+  Future<String> _import() async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['parquet'],
+    );
+    final path = file?.path;
+    if (path == null) return 'No file selected';
+    final typed = _tableName.text.trim();
+    final name = typed.isEmpty ? p.basenameWithoutExtension(path) : typed;
+    final rows = await importParquetFile(filePath: path, tableName: name);
+    return 'Imported $rows rows into $name';
   }
 
-  void _navigateToQueryPage() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => QueryPage(tables: _tables),
-      ),
-    ).then((_) => _loadTables());
+  @override
+  void dispose() {
+    _tableName.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('DuckDB Flutter'),
-      ),
+      appBar: AppBar(title: const Text('DuckDB Flutter')),
       body: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TextField(
-              controller: _tableNameController,
+              controller: _tableName,
               decoration: const InputDecoration(
-                labelText: 'Table Name',
+                labelText: 'Table name (defaults to the file name)',
                 border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _isLoading ? null : _importParquetFile,
-              child: const Text('Import Parquet File'),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                FilledButton(
+                  onPressed: _busy ? null : () => _run(_import),
+                  child: const Text('Import Parquet file'),
+                ),
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => QueryPage(tables: _tables),
+                            ),
+                          );
+                          await _run(() async => _status);
+                        },
+                  child: const Text('Run SQL'),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _isLoading ? null : _navigateToQueryPage,
-              child: const Text('Run SQL Queries'),
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              'Tables:',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
+            Text(_status),
+            if (_busy) const LinearProgressIndicator(),
             Expanded(
-              child: _isLoading
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const CircularProgressIndicator(),
-                          const SizedBox(height: 16),
-                          Text(_statusMessage),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
-                      itemCount: _tables.length,
-                      itemBuilder: (context, index) {
-                        final table = _tables[index];
-                        return Card(
-                          child: ListTile(
-                            title: Text(table.name),
-                            subtitle: Text(
-                                'Rows: ${table.rowCount} | Size: ${(table.sizeBytes / 1024).toStringAsFixed(2)} KB'),
-                            trailing: const Icon(Icons.table_chart),
-                            onTap: () {
-                              // Show table details
-                              showDialog(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  title: Text(table.name),
-                                  content: SingleChildScrollView(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                            'Row count: ${table.rowCount}'),
-                                        Text(
-                                            'Size: ${(table.sizeBytes / 1024).toStringAsFixed(2)} KB'),
-                                        const SizedBox(height: 8),
-                                        const Text('Columns:',
-                                            style: TextStyle(
-                                                fontWeight: FontWeight.bold)),
-                                        ...table.columns.map((col) => Padding(
-                                              padding:
-                                                  const EdgeInsets.only(left: 8.0),
-                                              child: Text(
-                                                  '${col.name} (${col.dataType}${col.nullable ? ', nullable' : ''})'),
-                                            )),
-                                      ],
-                                    ),
-                                  ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () {
-                                        Navigator.pop(context);
-                                      },
-                                      child: const Text('Close'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
+              child: ListView(
+                children: [
+                  for (final table in _tables)
+                    ExpansionTile(
+                      title: Text(table.name),
+                      subtitle: Text('${table.rowCount} rows'),
+                      children: [
+                        for (final column in table.columns)
+                          ListTile(
+                            dense: true,
+                            title: Text(column.name),
+                            subtitle: Text(column.dataType),
+                            trailing: IconButton(
+                              tooltip: 'Create index',
+                              icon: const Icon(Icons.bolt),
+                              onPressed: () => _run(() async {
+                                await createTableIndex(
+                                  tableName: table.name,
+                                  columnName: column.name,
+                                );
+                                return 'Indexed ${table.name}.${column.name}';
+                              }),
+                            ),
                           ),
-                        );
-                      },
+                      ],
                     ),
+                ],
+              ),
             ),
           ],
         ),
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    _tableNameController.dispose();
-    super.dispose();
   }
 }

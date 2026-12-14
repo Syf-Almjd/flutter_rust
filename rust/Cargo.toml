@@ -1,0 +1,15 @@
+[package]
+name = "rust_lib_flutter_rust"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+anyhow = "1.0.105"
+duckdb = { version = "1.20001.0", default-features = false, features = ["bundled", "parquet"] }
+flutter_rust_bridge = "=2.13.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

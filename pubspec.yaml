@@ -1,5 +1,5 @@
 name: flutter_rust
-description: "A new Flutter project."
+description: "Flutter UI over a Rust core with embedded DuckDB, for querying Parquet files on-device."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -30,23 +30,25 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter_rust_bridge: ^1.82.0
-  file_picker: ^5.2.10
-  path_provider: ^2.0.15
-  path: ^1.8.3
+  file_picker: ^13.6.0
+  path_provider: ^2.1.6
+  path: ^1.9.1
+  rust_lib_flutter_rust:
+    path: rust_builder
+  flutter_rust_bridge: 2.13.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  build_runner: ^2.4.6
-  ffigen: ^9.0.1
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
   # activated in the `analysis_options.yaml` file located at the root of your
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
-  flutter_lints: ^4.0.0
+  flutter_lints: ^6.0.0
+  integration_test:
+    sdk: flutter
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
